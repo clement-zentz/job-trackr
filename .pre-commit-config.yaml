@@ -27,14 +27,20 @@ repos:
       - id: check-merge-conflict
 
   # --- Ruff (lint + format) ---
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.10
+  - repo: local
     hooks:
       - id: ruff
         name: Ruff linter
-        args: [--fix] # autofix simple errors
+        entry: uv run --project backend --locked ruff check --force-exclude --fix
+        language: system
+        types_or: [python, pyi, jupyter]
+        require_serial: true
       - id: ruff-format
         name: Ruff formatter
+        entry: uv run --project backend --locked ruff format --force-exclude
+        language: system
+        types_or: [python, pyi, jupyter]
+        require_serial: true
 
   # --- Python type checking with mypy ---
   - repo: local
