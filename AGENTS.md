@@ -3,6 +3,7 @@
 - Preserve application behavior and public contracts unless the owner explicitly requests a change. Use existing regression tests and cover specific behavior at risk during refactoring.
 - Use local test services and synthetic data. Production environments, credentials, and user data are outside the development workflow.
 - The owner manages Git and GitHub operations. Limit Git use to read-only inspection. The owner runs pre-commit, which can rewrite and stage files.
+- For the job-domain replacement, consult the [domain specification](docs/architecture/job-tracking-domain.md) for the accepted architecture and rollout sequence.
 
 ## Validation
 
