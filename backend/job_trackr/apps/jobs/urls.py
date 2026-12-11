@@ -4,6 +4,7 @@
 from rest_framework.routers import DefaultRouter
 
 from apps.jobs.api.candidacies.views import JobCandidacyViewSet
+from apps.jobs.api.opportunities.views import JobOpportunityViewSet
 from apps.jobs.api.postings.views import JobPostingViewSet
 
 router = DefaultRouter()
@@ -19,5 +20,7 @@ router.register(
     JobCandidacyViewSet,
     basename="job-candidacy",
 )
+
+router.register("opportunities", JobOpportunityViewSet, basename="job-opportunity")
 
 urlpatterns = router.urls

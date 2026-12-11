@@ -123,6 +123,7 @@ disable_error_code = ["no-untyped-call"]
 extend_exclude = [
   ".*/migrations/.*",
   ".*/tests/.*",
+  "job_trackr/apps/jobs/conftest\\.py$",
   "job_trackr/apps/jobs/demo_data/.*",
   "job_trackr/apps/users/demo_data/.*"
 ]

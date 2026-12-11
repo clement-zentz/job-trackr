@@ -2,4 +2,5 @@
 # File: backend/job_trackr/apps/jobs/admin.py
 
 import apps.jobs.candidacies.admin  # noqa: F401
+import apps.jobs.opportunities.admin  # noqa: F401
 import apps.jobs.postings.admin  # noqa: F401
