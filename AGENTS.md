@@ -5,6 +5,16 @@
 - The owner manages Git and GitHub operations. Limit Git use to read-only inspection. The owner runs pre-commit, which can rewrite and stage files.
 - For the job-domain replacement, consult the [domain specification](docs/architecture/job-tracking-domain.md) for the accepted architecture and rollout sequence.
 
+## Testing conventions
+
+- Colocate backend tests with the implementation they exercise in a
+  `tests/` directory within the relevant package. Avoid maintaining a
+  separate test hierarchy that mirrors the implementation.
+- Place cross-package integration tests, shared fixtures and test
+  utilities at the nearest appropriate common ancestor.
+- Apply this convention to new and relocated tests. Do not reorganize
+  unrelated existing tests unless explicitly requested.
+
 ## Validation
 
 Use GNU Make, uv with Python 3.12, Node.js 24 with npm, and a local Docker Engine with Docker Compose that supports `up --wait`. Keep TCP port 5433 available for the test PostgreSQL service.

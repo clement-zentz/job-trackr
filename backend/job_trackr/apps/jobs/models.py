@@ -14,9 +14,12 @@ external imports (e.g., FKs, services, tests).
 """
 
 from apps.jobs.candidacies.models import JobCandidacy  # noqa: F401
+from apps.jobs.opportunities.models import JobOpportunity, OpportunityEvent
 from apps.jobs.postings.models import JobPosting  # noqa: F401
 
 __all__ = [
     "JobPosting",
     "JobCandidacy",
+    "JobOpportunity",
+    "OpportunityEvent",
 ]
