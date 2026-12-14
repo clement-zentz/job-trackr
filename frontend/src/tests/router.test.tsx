@@ -66,6 +66,14 @@ vi.mock(
   }),
 );
 
+vi.mock(
+  import("@/features/jobs/opportunities/api"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    listOpportunities: vi.fn(async () => createPaginatedResponse([])),
+  }),
+);
+
 const mockedGetCurrentSession = vi.mocked(getCurrentSession);
 const mockedLogin = vi.mocked(login);
 const mockedVerifyEmail = vi.mocked(verifyEmail);
@@ -121,19 +129,19 @@ describe("router", () => {
     expect(await screen.findByText("Loading...")).toBeInTheDocument();
   });
 
-  it("redirects authenticated users from the index to job candidacies using replace", async () => {
+  it("redirects authenticated users from the index to opportunities using replace", async () => {
     await renderRouterAt("/");
 
     expect(
-      await screen.findByRole("heading", { name: "Job Candidacies" }),
+      await screen.findByRole("heading", { name: "Opportunities" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", {
-        name: "Job Candidacies",
+        name: "Opportunities",
         current: "page",
       }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/jobs/candidacies");
+    expect(router.state.location.pathname).toBe("/jobs/opportunities");
     expect(router.state.historyAction).toBe("REPLACE");
   });
 
@@ -158,21 +166,21 @@ describe("router", () => {
   });
 
   it.each(["/login", "/register", "/forgot-password"])(
-    "redirects authenticated users from %s to job candidacies",
+    "redirects authenticated users from %s to opportunities",
     async (path) => {
       await renderRouterAt(path);
 
       expect(
         await screen.findByRole("link", {
-          name: "Job Candidacies",
+          name: "Opportunities",
           current: "page",
         }),
       ).toBeInTheDocument();
 
       expect(
-        screen.getByRole("heading", { name: "Job Candidacies" }),
+        screen.getByRole("heading", { name: "Opportunities" }),
       ).toBeInTheDocument();
-      expect(router.state.location.pathname).toBe("/jobs/candidacies");
+      expect(router.state.location.pathname).toBe("/jobs/opportunities");
     },
   );
 
@@ -211,27 +219,30 @@ describe("router", () => {
     expect(router.state.location.pathname).toBe("/reset-password/reset-key");
   });
 
-  it.each(["/", "/account", "/jobs/candidacies", "/jobs/postings"])(
-    "redirects unauthenticated users from %s to login",
-    async (path) => {
-      mockedGetCurrentSession.mockResolvedValue(
-        createUnauthenticatedAuthResponse(),
-      );
+  it.each([
+    "/",
+    "/account",
+    "/jobs/opportunities",
+    "/jobs/candidacies",
+    "/jobs/postings",
+  ])("redirects unauthenticated users from %s to login", async (path) => {
+    mockedGetCurrentSession.mockResolvedValue(
+      createUnauthenticatedAuthResponse(),
+    );
 
-      await renderRouterAt(path);
+    await renderRouterAt(path);
 
-      expect(
-        await screen.findByRole("heading", {
-          name: "Sign in",
-        }),
-      ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        name: "Sign in",
+      }),
+    ).toBeInTheDocument();
 
-      expect(router.state.location.pathname).toBe("/login");
-      expect(router.state.location.state).toMatchObject({
-        from: { pathname: path },
-      });
-    },
-  );
+    expect(router.state.location.pathname).toBe("/login");
+    expect(router.state.location.state).toMatchObject({
+      from: { pathname: path },
+    });
+  });
 
   it("returns the user to the protected route after successful login", async () => {
     const loginPayload = createLoginPayload();

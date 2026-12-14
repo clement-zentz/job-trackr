@@ -66,6 +66,7 @@ describe("useSessionBoundMutation", () => {
           rerender();
         });
         expect(result.current.status).toBe("idle");
+        expect(client.getMutationCache().getAll()).toHaveLength(0);
 
         await act(async () => {
           // Even when cancellation loses the race, the observer must stay idle.
@@ -73,6 +74,7 @@ describe("useSessionBoundMutation", () => {
           await pending;
         });
         expect(signal.aborted).toBe(true);
+        expect(client.getMutationCache().getAll()).toHaveLength(0);
 
         await waitFor(() => expect(result.current.status).toBe("idle"));
         const userBRenders = onRender.mock.calls.filter(
@@ -333,12 +335,18 @@ describe("useSessionBoundMutation", () => {
         .catch((error: unknown) => error);
       await waitFor(() => expect(result.current.isPaused).toBe(true));
       resetSessionBoundState(client);
+      const paused = client.getMutationCache().getAll();
+      expect(paused).toHaveLength(1);
+      expect(paused[0].state.variables).toHaveProperty("input", undefined);
       await act(async () => {
         onlineManager.setOnline(true);
         await client.resumePausedMutations();
         expect(await pending).toMatchObject({ name: "AbortError" });
       });
       expect(mutationFn).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(client.getMutationCache().getAll()).toHaveLength(0),
+      );
     } finally {
       onlineManager.setOnline(true);
     }

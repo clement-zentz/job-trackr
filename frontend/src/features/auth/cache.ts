@@ -85,6 +85,20 @@ export function resetSessionBoundState(queryClient: QueryClient) {
 
   controllers.forEach((controller) => controller.abort());
 
+  const mutations = queryClient.getMutationCache();
+  for (const mutation of mutations.findAll({
+    predicate: (m) => m.meta?.sessionBound === true,
+  })) {
+    // Only paused or retrying calls need the cache to resume and reject.
+    // Their aborted registrations discard the payload and clean up on settle.
+    if (
+      mutation.state.status !== "pending" ||
+      (!mutation.state.isPaused && !mutation.options.retry)
+    ) {
+      mutations.remove(mutation);
+    }
+  }
+
   queryClient.removeQueries({
     predicate: isSessionBoundQuery,
   });
@@ -92,13 +106,25 @@ export function resetSessionBoundState(queryClient: QueryClient) {
 
 export function subscribeToAuthSession(queryClient: QueryClient) {
   const sessionKey = authKeys.session();
+  const channel =
+    typeof BroadcastChannel === "undefined"
+      ? null
+      : new BroadcastChannel("job-trackr-session");
+  if (channel) {
+    channel.onmessage = () => {
+      // Discard protected data immediately and let the server identify the
+      // new session. No account data or credentials travel between tabs.
+      resetSessionBoundState(queryClient);
+      void queryClient.resetQueries({ queryKey: sessionKey });
+    };
+  }
 
   let previousUserId = queryClient.getQueryData<AuthUser | null>(
     sessionKey,
   )?.id;
 
   // Reset synchronously with session writes, before React renders the new user.
-  return queryClient.getQueryCache().subscribe((event) => {
+  const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
     const key = event.query.queryKey;
 
     if (
@@ -117,8 +143,20 @@ export function subscribeToAuthSession(queryClient: QueryClient) {
     if (userId !== previousUserId) {
       previousUserId = userId;
       resetSessionBoundState(queryClient);
+      // Only explicit auth writes notify other tabs. Refetches must not echo.
+      if (
+        event.type === "updated" &&
+        event.action.type === "success" &&
+        event.action.manual
+      ) {
+        channel?.postMessage("changed");
+      }
     }
   });
+  return () => {
+    unsubscribe();
+    channel?.close();
+  };
 }
 
 function isSessionBoundQuery(query: { queryKey: readonly unknown[] }) {
