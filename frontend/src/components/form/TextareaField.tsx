@@ -12,6 +12,7 @@ type TextareaFieldProps = {
   label: string;
   value: string;
   placeholder?: string;
+  error?: string;
   disabled?: boolean;
   onChange: (value: string) => void;
 };
@@ -21,6 +22,7 @@ export function TextareaField({
   label,
   value,
   placeholder,
+  error,
   disabled = false,
   onChange,
 }: TextareaFieldProps) {
@@ -35,8 +37,15 @@ export function TextareaField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         disabled={disabled}
       />
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-rose-800">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

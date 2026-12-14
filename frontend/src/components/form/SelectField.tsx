@@ -16,8 +16,9 @@ export type SelectFieldProps<T extends string> = {
   id: string;
   label: string;
   value: "" | T;
-  placeholder: string;
+  placeholder?: string;
   options: readonly SelectOption<T>[];
+  error?: string;
   disabled?: boolean;
   onChange: (value: "" | T) => void;
 };
@@ -28,6 +29,7 @@ export function SelectField<T extends string>({
   value,
   placeholder,
   options,
+  error,
   disabled = false,
   onChange,
 }: SelectFieldProps<T>) {
@@ -42,9 +44,11 @@ export function SelectField<T extends string>({
         className={fieldClassName}
         value={value}
         onChange={(event) => onChange(event.target.value as "" | T)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         disabled={disabled}
       >
-        <option value="">{placeholder}</option>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
 
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -52,6 +56,11 @@ export function SelectField<T extends string>({
           </option>
         ))}
       </select>
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-rose-800">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

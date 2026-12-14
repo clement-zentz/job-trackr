@@ -5,7 +5,7 @@ import { LogoutButton } from "@/features/auth/components/form/LogoutButton";
 
 export function TopBar() {
   return (
-    <header className="flex h-14 items-center justify-end border-b bg-white px-4">
+    <header className="flex h-14 items-center justify-end border-b border-slate-200 bg-white px-4">
       <LogoutButton />
     </header>
   );

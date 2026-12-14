@@ -16,6 +16,7 @@ export type InputFieldProps = {
   type?: "text" | "url" | "number" | "email" | "password" | "date";
   placeholder?: string;
   autoComplete?: ComponentProps<"input">["autoComplete"];
+  error?: string;
   disabled?: boolean;
   required?: boolean;
   onChange: (value: string) => void;
@@ -29,6 +30,7 @@ export function InputField({
   placeholder,
   autoComplete,
   required = false,
+  error,
   disabled = false,
   onChange,
 }: InputFieldProps) {
@@ -46,8 +48,15 @@ export function InputField({
         onChange={(event) => onChange(event.target.value)}
         required={required}
         autoComplete={autoComplete}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         disabled={disabled}
       />
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-rose-800">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
