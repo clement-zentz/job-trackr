@@ -10,7 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { RouterProvider } from "react-router-dom";
+import { matchRoutes, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getUserAccount } from "@/features/account/api/accountApi";
@@ -20,13 +20,14 @@ import {
   verifyEmail,
 } from "@/features/auth/api/authApi";
 import { authKeys } from "@/features/auth/keys";
+import { writeOpportunity } from "@/features/jobs/opportunities/api";
+import { emptyFields } from "@/features/jobs/opportunities/form";
 import {
-  createJobCandidacy,
-  listJobCandidacies,
-} from "@/features/jobs/candidacies/api/jobCandidaciesApi";
-import { useCreateJobCandidacy } from "@/features/jobs/candidacies/hooks/useCreateJobCandidacy";
-import { jobCandidaciesKeys } from "@/features/jobs/candidacies/keys";
-import { jobPostingsKeys } from "@/features/jobs/postings/keys";
+  detailQuery,
+  listQuery,
+  useWriteOpportunity,
+} from "@/features/jobs/opportunities/queries";
+import type { Opportunity } from "@/features/jobs/opportunities/types";
 import { router } from "@/router";
 import {
   createDeferred,
@@ -41,10 +42,6 @@ import {
   createLoginPayload,
   createUnauthenticatedAuthResponse,
 } from "./factories/auth";
-import {
-  createJobCandidacyCreatePayload,
-  createJobCandidacyDetailRead,
-} from "./factories/jobCandidacy";
 import { createPaginatedResponse } from "./factories/paginatedResponse";
 
 vi.mock("@/features/auth/api/authApi", () => ({
@@ -58,19 +55,11 @@ vi.mock("@/features/account/api/accountApi", () => ({
 }));
 
 vi.mock(
-  import("@/features/jobs/candidacies/api/jobCandidaciesApi"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    createJobCandidacy: vi.fn(),
-    listJobCandidacies: vi.fn(),
-  }),
-);
-
-vi.mock(
   import("@/features/jobs/opportunities/api"),
   async (importOriginal) => ({
     ...(await importOriginal()),
     listOpportunities: vi.fn(async () => createPaginatedResponse([])),
+    writeOpportunity: vi.fn(),
   }),
 );
 
@@ -80,8 +69,21 @@ const mockedVerifyEmail = vi.mocked(verifyEmail);
 
 const mockedGetUserAccount = vi.mocked(getUserAccount);
 
-const mockedCreateJobCandidacy = vi.mocked(createJobCandidacy);
-const mockedListJobCandidacies = vi.mocked(listJobCandidacies);
+const mockedWriteOpportunity = vi.mocked(writeOpportunity);
+const opportunity: Opportunity = {
+  ...emptyFields,
+  id: "019715bf-90b3-7000-a123-201000000099",
+  title: "Private opportunity",
+  created_at: "2026-03-29T11:00:00Z",
+  updated_at: "2026-03-29T11:00:00Z",
+  archived_at: null,
+};
+const opportunitiesKey = listQuery({
+  page: 1,
+  archived: false,
+  ordering: "-updated_at",
+}).queryKey;
+const opportunityKey = detailQuery(opportunity.id).queryKey;
 
 async function renderRouterAt(path: string) {
   await act(async () => {
@@ -99,16 +101,13 @@ describe("router", () => {
 
     mockedGetUserAccount.mockReset();
 
-    mockedCreateJobCandidacy.mockReset();
-    mockedListJobCandidacies.mockReset();
+    mockedWriteOpportunity.mockReset();
 
     mockedGetCurrentSession.mockResolvedValue(
       createAuthenticatedAuthResponse(),
     );
 
     mockedGetUserAccount.mockResolvedValue(createUserAccountRead());
-
-    mockedListJobCandidacies.mockResolvedValue(createPaginatedResponse([]));
   });
 
   afterEach(async () => {
@@ -219,30 +218,27 @@ describe("router", () => {
     expect(router.state.location.pathname).toBe("/reset-password/reset-key");
   });
 
-  it.each([
-    "/",
-    "/account",
-    "/jobs/opportunities",
-    "/jobs/candidacies",
-    "/jobs/postings",
-  ])("redirects unauthenticated users from %s to login", async (path) => {
-    mockedGetCurrentSession.mockResolvedValue(
-      createUnauthenticatedAuthResponse(),
-    );
+  it.each(["/", "/account", "/jobs/opportunities"])(
+    "redirects unauthenticated users from %s to login",
+    async (path) => {
+      mockedGetCurrentSession.mockResolvedValue(
+        createUnauthenticatedAuthResponse(),
+      );
 
-    await renderRouterAt(path);
+      await renderRouterAt(path);
 
-    expect(
-      await screen.findByRole("heading", {
-        name: "Sign in",
-      }),
-    ).toBeInTheDocument();
+      expect(
+        await screen.findByRole("heading", {
+          name: "Sign in",
+        }),
+      ).toBeInTheDocument();
 
-    expect(router.state.location.pathname).toBe("/login");
-    expect(router.state.location.state).toMatchObject({
-      from: { pathname: path },
-    });
-  });
+      expect(router.state.location.pathname).toBe("/login");
+      expect(router.state.location.state).toMatchObject({
+        from: { pathname: path },
+      });
+    },
+  );
 
   it("returns the user to the protected route after successful login", async () => {
     const loginPayload = createLoginPayload();
@@ -303,17 +299,16 @@ describe("router", () => {
     expect(mockedLogin).toHaveBeenCalledTimes(1);
   });
 
-  it("registers the job candidacies routes", async () => {
-    await renderRouterAt("/jobs/candidacies");
-
-    expect(
-      await screen.findByRole("heading", {
-        name: "Job Candidacies",
-      }),
-    ).toBeInTheDocument();
-
-    expect(router.state.location.pathname).toBe("/jobs/candidacies");
-  });
+  it.each(["postings", "candidacies"])(
+    "does not register the removed %s routes",
+    (resource) => {
+      for (const suffix of ["", "/new", "/record-id", "/record-id/edit"]) {
+        expect(
+          matchRoutes(router.routes, `/jobs/${resource}${suffix}`),
+        ).toBeNull();
+      }
+    },
+  );
 
   it("renders the invalid verification link state when the key is missing", async () => {
     await renderRouterAt("/verify-email");
@@ -336,11 +331,7 @@ describe("router", () => {
   });
 
   it("clears non-auth queries when the authenticated session expires", async () => {
-    const jobPostingsKey = jobPostingsKeys.list({
-      page: 1,
-      page_size: 10,
-    });
-    const cachedJobPostings = ["cached job posting"];
+    const cachedOpportunities = createPaginatedResponse([opportunity]);
 
     mockedGetCurrentSession.mockResolvedValue(
       createAuthenticatedAuthResponse(),
@@ -355,22 +346,24 @@ describe("router", () => {
       }),
     ).toBeInTheDocument();
 
-    queryClient.setQueryData(jobPostingsKey, cachedJobPostings);
+    queryClient.setQueryData(opportunitiesKey, cachedOpportunities);
 
-    expect(queryClient.getQueryData(jobPostingsKey)).toEqual(cachedJobPostings);
+    expect(queryClient.getQueryData(opportunitiesKey)).toEqual(
+      cachedOpportunities,
+    );
 
-    const candidacy = createJobCandidacyDetailRead();
-    const deferred = createDeferred<typeof candidacy>();
-    mockedCreateJobCandidacy.mockReturnValueOnce(deferred.promise);
-    const { result } = renderHook(() => useCreateJobCandidacy(), {
+    queryClient.setQueryData(opportunityKey, opportunity);
+    const deferred = createDeferred<Opportunity>();
+    mockedWriteOpportunity.mockReturnValueOnce(deferred.promise);
+    const { result } = renderHook(() => useWriteOpportunity(opportunity.id), {
       wrapper: createWrapperWithClient(queryClient),
     });
-    const pendingMutation = result.current.mutateAsync(
-      createJobCandidacyCreatePayload(),
-    );
-    await waitFor(() =>
-      expect(mockedCreateJobCandidacy).toHaveBeenCalledOnce(),
-    );
+    const pendingMutation = result.current.mutateAsync({
+      action: "edit",
+      id: opportunity.id,
+      fields: { title: "Updated title" },
+    });
+    await waitFor(() => expect(mockedWriteOpportunity).toHaveBeenCalledOnce());
 
     mockedGetCurrentSession.mockResolvedValue(
       createUnauthenticatedAuthResponse(),
@@ -391,17 +384,15 @@ describe("router", () => {
     expect(router.state.location.pathname).toBe("/login");
 
     expect(queryClient.getQueryData(authKeys.session())).toBeNull();
-    expect(queryClient.getQueryData(jobPostingsKey)).toBeUndefined();
-    expect(mockedCreateJobCandidacy.mock.lastCall?.[1]?.aborted).toBe(true);
+    expect(queryClient.getQueryData(opportunitiesKey)).toBeUndefined();
+    expect(mockedWriteOpportunity.mock.lastCall?.[1].aborted).toBe(true);
 
     await act(async () => {
-      deferred.resolve(candidacy);
+      deferred.resolve({ ...opportunity, title: "Updated title" });
       await pendingMutation;
     });
-    expect(
-      queryClient.getQueryData(jobCandidaciesKeys.detail(candidacy.id)),
-    ).toBeUndefined();
-    expect(queryClient.getQueryData(jobPostingsKey)).toBeUndefined();
+    expect(queryClient.getQueryData(opportunityKey)).toBeUndefined();
+    expect(queryClient.getQueryData(opportunitiesKey)).toBeUndefined();
   });
 
   it("shows a retry state when the initial session request fails", async () => {
@@ -481,11 +472,6 @@ describe("router", () => {
       },
     });
 
-    const jobPostingsKey = jobPostingsKeys.list({
-      page: 1,
-      page_size: 10,
-    });
-
     mockedGetCurrentSession.mockResolvedValue(userAResponse);
 
     const { queryClient } = await renderRouterAt("/account");
@@ -497,24 +483,22 @@ describe("router", () => {
       }),
     ).toBeInTheDocument();
 
-    queryClient.setQueryData(jobPostingsKey, ["user A cached job"]);
+    const userAList = createPaginatedResponse([opportunity]);
+    queryClient.setQueryData(opportunitiesKey, userAList);
+    expect(queryClient.getQueryData(opportunitiesKey)).toEqual(userAList);
 
-    expect(queryClient.getQueryData(jobPostingsKey)).toEqual([
-      "user A cached job",
-    ]);
-
-    const candidacy = createJobCandidacyDetailRead();
-    const deferred = createDeferred<typeof candidacy>();
-    mockedCreateJobCandidacy.mockReturnValueOnce(deferred.promise);
-    const { result } = renderHook(() => useCreateJobCandidacy(), {
+    queryClient.setQueryData(opportunityKey, opportunity);
+    const deferred = createDeferred<Opportunity>();
+    mockedWriteOpportunity.mockReturnValueOnce(deferred.promise);
+    const { result } = renderHook(() => useWriteOpportunity(opportunity.id), {
       wrapper: createWrapperWithClient(queryClient),
     });
-    const pendingMutation = result.current.mutateAsync(
-      createJobCandidacyCreatePayload(),
-    );
-    await waitFor(() =>
-      expect(mockedCreateJobCandidacy).toHaveBeenCalledOnce(),
-    );
+    const pendingMutation = result.current.mutateAsync({
+      action: "edit",
+      id: opportunity.id,
+      fields: { title: "Updated title" },
+    });
+    await waitFor(() => expect(mockedWriteOpportunity).toHaveBeenCalledOnce());
 
     mockedGetCurrentSession.mockResolvedValue(userBResponse);
 
@@ -525,26 +509,23 @@ describe("router", () => {
     });
 
     await waitFor(() => {
-      expect(queryClient.getQueryData(jobPostingsKey)).toBeUndefined();
+      expect(queryClient.getQueryData(opportunitiesKey)).toBeUndefined();
     });
 
     expect(queryClient.getQueryData(authKeys.session())).toEqual(
       userBResponse.data.user,
     );
 
-    expect(mockedCreateJobCandidacy.mock.lastCall?.[1]?.aborted).toBe(true);
-    queryClient.setQueryData(jobPostingsKey, ["user B cached job"]);
+    expect(mockedWriteOpportunity.mock.lastCall?.[1].aborted).toBe(true);
+    const userBList = createPaginatedResponse<Opportunity>([]);
+    queryClient.setQueryData(opportunitiesKey, userBList);
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     await act(async () => {
-      deferred.resolve(candidacy);
+      deferred.resolve({ ...opportunity, title: "Updated title" });
       await pendingMutation;
     });
-    expect(
-      queryClient.getQueryData(jobCandidaciesKeys.detail(candidacy.id)),
-    ).toBeUndefined();
-    expect(queryClient.getQueryData(jobPostingsKey)).toEqual([
-      "user B cached job",
-    ]);
+    expect(queryClient.getQueryData(opportunityKey)).toBeUndefined();
+    expect(queryClient.getQueryData(opportunitiesKey)).toEqual(userBList);
     expect(invalidate).not.toHaveBeenCalled();
 
     expect(router.state.location.pathname).toBe("/account");

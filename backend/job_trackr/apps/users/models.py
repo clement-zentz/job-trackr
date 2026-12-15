@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # File: backend/job_trackr/apps/users/models.py
 
-from typing import Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import NotSupportedError, models, router, transaction
 from django.db.models.deletion import Collector
+
+if TYPE_CHECKING:
+    from django.db.models.fields.related_descriptors import RelatedManager
+
+    from apps.jobs.opportunities.models import JobOpportunity
 
 
 class AccountQuerySet(models.QuerySet["User"]):
@@ -57,6 +62,9 @@ class AccountManager(UserManager["User"]):
 
 
 class User(AbstractUser):
+    if TYPE_CHECKING:
+        job_opportunities: RelatedManager[JobOpportunity]
+
     objects: ClassVar[AccountManager] = AccountManager()
 
     class Meta(AbstractUser.Meta):

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // File: frontend/src/app/tests/Sidebar.test.tsx
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -25,40 +25,19 @@ describe("Sidebar", () => {
     );
   });
 
-  it("links to the job postings page", () => {
+  it("shows only opportunities and account in the main navigation", () => {
     renderSidebar();
 
-    expect(screen.getByRole("link", { name: "Job Postings" })).toHaveAttribute(
-      "href",
-      "/jobs/postings",
+    const navigation = within(
+      screen.getByRole("navigation", { name: "Main navigation" }),
     );
-  });
-
-  it("links to the job candidacies page", () => {
-    renderSidebar();
-
+    expect(navigation.getAllByRole("link")).toHaveLength(2);
     expect(
-      screen.getByRole("link", { name: "Job Candidacies" }),
-    ).toHaveAttribute("href", "/jobs/candidacies");
-  });
-
-  it("links to the account page", () => {
-    renderSidebar();
-
-    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute(
+      navigation.getByRole("link", { name: "Opportunities" }),
+    ).toHaveAttribute("href", "/jobs/opportunities");
+    expect(navigation.getByRole("link", { name: "Account" })).toHaveAttribute(
       "href",
       "/account",
     );
-  });
-
-  it("omits the removed dashboard and settings links", () => {
-    renderSidebar();
-
-    expect(
-      screen.queryByRole("link", { name: "Dashboard" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: "Settings" }),
-    ).not.toBeInTheDocument();
   });
 });

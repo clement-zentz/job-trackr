@@ -13,6 +13,8 @@ from apps.common.uuid import uuid7_default
 from .choices import EventType, OpportunityStatus, WorkMode
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from django.db.models.fields.related_descriptors import RelatedManager
 
 # Match Python's str.strip() even when PostgreSQL's locale excludes spaces
@@ -25,6 +27,7 @@ TITLE_WHITESPACE = (
 
 class JobOpportunity(models.Model):
     if TYPE_CHECKING:
+        owner_id: int
         events: RelatedManager["OpportunityEvent"]
 
     id = models.UUIDField(primary_key=True, default=uuid7_default, editable=False)
@@ -108,6 +111,9 @@ class JobOpportunity(models.Model):
 
 
 class OpportunityEvent(models.Model):
+    if TYPE_CHECKING:
+        opportunity_id: UUID
+
     id = models.BigAutoField(primary_key=True)
     opportunity = models.ForeignKey(
         JobOpportunity, on_delete=models.CASCADE, related_name="events", db_index=False

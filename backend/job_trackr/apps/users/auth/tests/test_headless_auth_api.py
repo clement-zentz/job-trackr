@@ -11,7 +11,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.jobs.postings.models import JobPosting
+from apps.jobs.models import JobOpportunity
 
 if TYPE_CHECKING:
     from apps.users.models import User
@@ -284,21 +284,16 @@ def test_allauth_session_authenticates_drf_and_assigns_owner(
     assert login_response.status_code == status.HTTP_200_OK
 
     response = api_client.post(
-        reverse("job-posting-list"),
-        {
-            "title": "Backend Engineer",
-            "company": "Example",
-            "location": "Paris",
-        },
+        reverse("job-opportunity-list"),
+        {"title": "Backend Engineer"},
         format="json",
         **csrf_headers(api_client),
     )
 
     assert response.status_code == status.HTTP_201_CREATED
 
-    job_posting = JobPosting.objects.get(pk=response.data["id"])
-
-    assert job_posting.owner == verified_user
+    opportunity = JobOpportunity.objects.get(pk=response.data["id"])
+    assert opportunity.owner == verified_user
 
 
 def test_change_email_applies_new_address_only_after_verification(

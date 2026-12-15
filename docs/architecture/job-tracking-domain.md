@@ -1,14 +1,12 @@
 # Unified job-tracking domain
 
-**Status** — Accepted target architecture. This specification defines the opportunity model, its API and the four-PR replacement plan. [Decision record](../decisions/0001-unified-job-opportunity.md)
+**Status** — Implemented. The opportunity model, API and UI are the sole job-tracking architecture. [Decision record](../decisions/0001-unified-job-opportunity.md)
 
 ## Context and scope
 
 JobTrackr is a personal job search dashboard in pre-production, with a freemium SaaS product planned and no production job data to preserve. Someone who has already interviewed through a referral should be able to enter the role once, select its current stage and leave the posting URL and application date blank.
 
-Today the user owns a `JobPosting`, which requires a title, company and location. A posting can have one `JobCandidacy`. The candidacy inherits ownership through the posting, and its application date defaults to today. The jobs API exposes two collections. React has separate routes for each, and the candidacy creation page requires a posting ID. [Posting model](../../backend/job_trackr/apps/jobs/postings/models.py) · [Candidacy model](../../backend/job_trackr/apps/jobs/candidacies/models.py) · [Jobs router](../../backend/job_trackr/apps/jobs/urls.py) · [Candidacy creation page](../../frontend/src/features/jobs/candidacies/pages/JobCandidacyCreatePage.tsx)
-
-The target remains a Django/DRF and PostgreSQL modular monolith with the domain in `apps.jobs` and a jobs feature in React/TypeScript. One **opportunity** represents one recruitment pursuit by one user. An **application** is the user's submission for that pursuit. A **status** describes its current recruitment stage. **Archiving** hides the record from the active list. An **event** records a specific lifecycle action. Users may track several pursuits at the same employer, including repeat applications for the same role.
+JobTrackr is a Django/DRF and PostgreSQL modular monolith with the domain in `apps.jobs` and a React/TypeScript UI. One **opportunity** represents one recruitment pursuit by one user. An **application** is the user's submission for that pursuit. A **status** describes its current recruitment stage. **Archiving** hides the record from the active list. An **event** records a specific lifecycle action. Users may track several pursuits at the same employer, including repeat applications for the same role.
 
 Company and contact management, scheduling, structured notes, reminders, documents, analytics and subscription entitlements are outside this release. A later feature with a concrete need can reference the opportunity ID and enforce the same ownership boundary. Employer and source names can remain plain text today. This design adds no billing hooks, shared catalog, repository layer, message broker or separate service.
 
@@ -30,7 +28,7 @@ One user owns many opportunities. Each opportunity owns its events and carries e
 | `archived_at` | Nullable timezone-aware timestamp, defaults to null | Null means active. Archive and restore operations control this field. |
 | `created_at`, `updated_at` | Required server timestamps | Set both on creation in UTC. Advance `updated_at` for a persisted change, including archive and restore. |
 
-Use an empty string for omitted optional text, including an unspecified work mode. Trim surrounding whitespace on single-line text. Use null for absent dates and timestamps. On partial updates, omission preserves the existing field. Enforce field limits, types and allowed values before persistence. Database constraints must enforce required columns, valid enum values (including the empty work-mode sentinel), a nonblank trimmed title, the status/date rule below, and foreign keys. A title, employer or URL can recur even for one owner. Posting-specific flags such as easy apply and active hiring have no role in the opportunity workflow. The posting publication date is deferred.
+Use an empty string for omitted optional text, including an unspecified work mode. Trim surrounding whitespace on single-line text. Use null for absent dates and timestamps. On partial updates, omission preserves the existing field. Enforce field limits, types and allowed values before persistence. Database constraints must enforce required columns, valid enum values (including the empty work-mode sentinel), a nonblank trimmed title, the status/date rule below, and foreign keys. A title, employer or URL can recur even for one owner. The posting publication date is deferred.
 
 ## Recruitment stages and dates
 
@@ -99,22 +97,15 @@ The collection path is `/api/v1/jobs/opportunities/`. Paths below are relative t
 | GET `{id}/events/` | Return the parent's read-only timeline. The service generates every event. |
 | DELETE `{id}/` | Permanently delete the owned opportunity and its history. Return 204 on success. |
 
-Choose indexes in PR 2 for demonstrated access patterns: owner-scoped lists filtered by archive state and recruitment status, sorted by modification time and ID, and parent-scoped events in recording order. Simple substring matching suffices for MVP search.
+Indexes support owner-scoped lists filtered by archive state and recruitment status, sorted by modification time and ID, and parent-scoped events in recording order. Simple substring matching suffices for MVP search.
 
 Present one creation flow for saving a lead or entering an application at its actual stage. Keep the date optional and visibly unknown when absent. From the same detail view a user can edit the role, update recruitment progress, inspect its timeline, archive or restore it, or confirm permanent deletion. Saved leads and in-progress applications are filters over the same list and link to the same identity. A referral at interview stage can therefore appear in the pipeline even without a known submission date.
 
 Integrate with the authenticated router, shared form controls, Axios client and session-bound query/mutation handling. After a successful edit, refresh the affected detail, filtered lists and timeline. After deletion, discard the cached detail and history and return to the refreshed list. On validation failure retain the user's input and show the field error. Logging out or switching accounts must remove private cached data and prevent old in-flight responses from populating the next session. [Router](../../frontend/src/router.tsx) · [API client](../../frontend/src/api/client.ts) · [Session cache](../../frontend/src/features/auth/cache.ts)
 
-## Delivery and acceptance
+## Rollout and acceptance
 
-| PR | Deliverable and exit condition |
-| --- | --- |
-| 1. Architecture | Independently review this specification and the accepted ADR. |
-| 2. Backend | Add models, additive Django schema migrations and opportunity endpoints in `apps.jobs`. Exercise the new contract against local PostgreSQL. The existing posting and candidacy API and UI continue to work. |
-| 3. Frontend | Connect the unified workflow to the new API, including navigation and the authenticated landing route. Verify creation, editing, history and archive/restore end to end. Keep legacy routes functional during coexistence. |
-| 4. Cleanup | Remove legacy routes, models, tables, admin registrations and consumers. Update or retire affected demo tooling, fixtures, tests and instructions. Verify that only the unified workflow remains and the final schema installs cleanly. |
-
-The two domains use separate records during development. Preserve unrelated features, including authentication and account management. Existing job data is disposable. Any destructive database operation requires separate, explicit owner authorization. Each PR can run and be tested on its own without data copying, compatibility adapters, dual writes, synchronization or rollout flags. In PR 4 check cross-app migration dependencies, the swappable user dependency and already-applied migration histories before considering consolidation. Keep ordinary incremental removal migrations if consolidation would break a supported migration path. Run migration drift and clean database installation checks. [Current jobs migration](../../backend/job_trackr/apps/jobs/migrations/0001_initial.py)
+The architecture, backend API, frontend workflow and cleanup phases are complete. `/jobs/opportunities` is the authenticated landing route. The replacement intentionally reset the first-party migration histories to one initial migration per app. Jobs depends on the configured user model. Databases initialized with the previous history require reinitialization and their contents are lost. Future schema changes use incremental migrations from this baseline. [Users migration](../../backend/job_trackr/apps/users/migrations/0001_initial.py) · [Jobs migration](../../backend/job_trackr/apps/jobs/migrations/0001_initial.py) · [Local reset and deployment instructions](../../README.md#reset-a-database-initialized-with-the-previous-schema)
 
 Use synthetic accounts and the existing Django/DRF and React test infrastructure for these acceptance cases.
 
