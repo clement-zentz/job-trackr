@@ -4,11 +4,12 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { jobPostingsKeys } from "@/features/jobs/postings/keys";
+import { listQuery } from "@/features/jobs/opportunities/queries";
 import {
   createAuthUser,
   createUnauthenticatedAuthResponse,
 } from "@/tests/factories/auth";
+import { createPaginatedResponse } from "@/tests/factories/paginatedResponse";
 import {
   createDeferred,
   createTestQueryClient,
@@ -25,6 +26,11 @@ vi.mock("../../api/authApi", () => ({
 }));
 
 const mockedLogout = vi.mocked(logout);
+const opportunitiesKey = listQuery({
+  page: 1,
+  archived: false,
+  ordering: "-updated_at",
+}).queryKey;
 
 describe("useLogout", () => {
   beforeEach(() => {
@@ -77,7 +83,7 @@ describe("useLogout", () => {
       status: 200,
     });
 
-    queryClient.setQueryData(jobPostingsKeys.all, ["cached-job-postings"]);
+    queryClient.setQueryData(opportunitiesKey, createPaginatedResponse([]));
 
     mockedLogout.mockResolvedValueOnce(response);
 
@@ -87,7 +93,7 @@ describe("useLogout", () => {
 
     await result.current.mutateAsync();
 
-    expect(queryClient.getQueryData(jobPostingsKeys.all)).toBeUndefined();
+    expect(queryClient.getQueryData(opportunitiesKey)).toBeUndefined();
     expect(mutation.signal.aborted).toBe(true);
     expect(mutation.isCurrent()).toBe(false);
   });
@@ -117,10 +123,10 @@ describe("useLogout", () => {
     const queryClient = createTestQueryClient();
     const mutation = registerSessionBoundMutation(queryClient);
     const user = createAuthUser();
-    const cachedJobPostings = ["cached-job-postings"];
+    const cachedOpportunities = createPaginatedResponse([]);
 
     queryClient.setQueryData(authKeys.session(), user);
-    queryClient.setQueryData(jobPostingsKeys.all, cachedJobPostings);
+    queryClient.setQueryData(opportunitiesKey, cachedOpportunities);
 
     mockedLogout.mockRejectedValueOnce(new Error("Logout failed"));
 
@@ -131,8 +137,8 @@ describe("useLogout", () => {
     await expect(result.current.mutateAsync()).rejects.toThrow("Logout failed");
 
     expect(queryClient.getQueryData(authKeys.session())).toEqual(user);
-    expect(queryClient.getQueryData(jobPostingsKeys.all)).toEqual(
-      cachedJobPostings,
+    expect(queryClient.getQueryData(opportunitiesKey)).toEqual(
+      cachedOpportunities,
     );
     expect(mutation.signal.aborted).toBe(false);
     expect(mutation.isCurrent()).toBe(true);

@@ -39,8 +39,6 @@ INSTALLED_APPS = [
     "allauth",
     "allauth.account",
     "allauth.headless",
-    # Filter
-    "django_filters",
     # DRF
     "rest_framework",
     # domain apps

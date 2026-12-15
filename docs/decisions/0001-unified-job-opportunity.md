@@ -1,10 +1,10 @@
 # ADR 0001 — Track a user's recruitment pursuit as one opportunity
 
-**Status** — Accepted. The [domain specification](../architecture/job-tracking-domain.md) defines the target architecture.
+**Status** — Accepted and implemented. The [domain specification](../architecture/job-tracking-domain.md) defines the current architecture.
 
 ## Context
 
-JobTrackr currently gives the user a posting and, optionally, one candidacy attached to it. The user must supply a posting before recording an application. This works for an advertised vacancy but asks someone approached directly for an interview to describe a posting that may never have existed. Postings already belong to individual users. The product has no shared inventory of vacancies or production job data that needs to survive the replacement.
+Before this decision, JobTrackr gave the user a posting and, optionally, one candidacy attached to it. The user had to supply a posting before recording an application. This worked for an advertised vacancy but asked someone approached directly for an interview to describe a posting that may never have existed. Postings belonged to individual users. The product had no shared inventory of vacancies or production job data that needed to survive the replacement.
 
 ## Decision
 
@@ -25,7 +25,7 @@ The third option serves both the person saving a lead and the person recording a
 - The user can save, apply, reopen, archive and restore the same record. Related history inherits one ownership boundary. The API and frontend can share one identity across filtered views.
 - Employer and posting details may repeat across pursuits. The initial design accepts that duplication for independently owned records.
 - History covers actions users record. Corrections and skipped stages limit what the timeline establishes about real-world milestones. A referral can reach interview without a formal submission, so pipeline counts cannot measure exact submission totals. Permanent deletion also removes the associated history.
-- During the staged replacement the old and new records are independent. This is viable because the project is in pre-production and can retire the legacy data and API.
+- During the staged replacement the old and new records were independent. The final phase retired the previous API and replaced the first-party migration histories while the project was in pre-production. Databases initialized with the previous schema require reinitialization, including recreation of accounts and opportunity data.
 
 ## Reconsideration
 

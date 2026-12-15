@@ -2,6 +2,7 @@
 # File: backend/job_trackr/apps/users/tests/test_admin_account_deletion.py
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.contrib.auth.models import Permission
 from django.db.models import PROTECT
 from django.test import Client
@@ -9,8 +10,6 @@ from django.urls import reverse
 
 from apps.jobs.models import JobOpportunity, OpportunityEvent
 from apps.jobs.opportunities import services
-from apps.jobs.tests.factories.job_candidacy import JobCandidacyFactory
-from apps.jobs.tests.factories.job_posting import JobPostingFactory
 from apps.tests.concurrency import run_contending_writes
 from apps.users.models import User
 from apps.users.tests.factories.user import UserFactory
@@ -76,7 +75,7 @@ def test_account_deletion_preserves_other_permission_checks(client, bulk):
     client.force_login(staff)
     owner = UserFactory()
     item = services.create_opportunity(owner, {"title": "Engineer"})
-    post = JobPostingFactory(owner=owner)
+    address = EmailAddress.objects.create(user=owner, email=owner.email, primary=True)
     response = deletion_request(client, [owner], bulk, confirm=True)
     if bulk:
         # Without delete_user Django omits the action from the changelist.
@@ -87,9 +86,9 @@ def test_account_deletion_preserves_other_permission_checks(client, bulk):
 
     grant(staff, "users", "delete_user")
     preview = deletion_request(client, [owner], bulk, confirm=False)
-    assert post._meta.verbose_name in preview.context["perms_lacking"]
+    assert address._meta.verbose_name in preview.context["perms_lacking"]
     assert deletion_request(client, [owner], bulk, confirm=True).status_code == 403
-    post.refresh_from_db()
+    address.refresh_from_db()
     item.refresh_from_db()
     assert item.events.count() == 1
 
@@ -109,9 +108,8 @@ def test_mixed_preview_redacts_only_restricted_records(client, bulk, views):
     staff = UserFactory(is_staff=True)
     for permission in ["view_user", "delete_user"]:
         grant(staff, "users", permission)
-    for model in ["jobposting", "jobcandidacy"]:
-        for action in ["view", "delete"]:
-            grant(staff, "jobs", f"{action}_{model}")
+    for action in ["view", "delete"]:
+        grant(staff, "account", f"{action}_emailaddress")
     for model in views:
         grant(staff, "jobs", f"view_{model}")
     client.force_login(staff)
@@ -120,18 +118,19 @@ def test_mixed_preview_redacts_only_restricted_records(client, bulk, views):
         owners[0], {"title": "Private opportunity title"}
     )
     event = item.events.get()
-    posting = JobPostingFactory(owner=owners[0], title="Visible legacy posting")
-    candidacy = JobCandidacyFactory(job_posting=posting)
+    address = EmailAddress.objects.create(
+        user=owners[0], email="visible@example.test", primary=True
+    )
 
     preview = deletion_request(client, owners, bulk, confirm=False)
     assert preview.status_code == 200
-    assert b"Visible legacy posting" in preview.content
-    for obj in [posting, candidacy, item, event]:
+    assert address.email.encode() in preview.content
+    address_url = reverse("admin:account_emailaddress_change", args=[address.pk])
+    assert address_url.encode() in preview.content
+    for obj in [item, event]:
         name = obj._meta.model_name
         link = reverse(f"admin:jobs_{name}_change", args=[obj.pk]).encode()
-        assert (link in preview.content) == (
-            obj in [posting, candidacy] or name in views
-        )
+        assert (link in preview.content) == (name in views)
     assert (b"Private opportunity title" in preview.content) == (
         "jobopportunity" in views
     )

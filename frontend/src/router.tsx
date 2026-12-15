@@ -13,9 +13,7 @@ import { LoginPage } from "@/features/auth/pages/LoginPage";
 import { ResetPasswordPage } from "@/features/auth/pages/ResetPasswordPage";
 import { SignupPage } from "@/features/auth/pages/SignupPage";
 import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage";
-import { jobCandidaciesRoutes } from "@/features/jobs/candidacies";
 import { opportunityRoutes } from "@/features/jobs/opportunities/routes";
-import { jobPostingsRoutes } from "@/features/jobs/postings";
 
 export const router = createBrowserRouter([
   {
@@ -50,11 +48,7 @@ export const router = createBrowserRouter([
               ...accountRoutes,
               {
                 path: "jobs",
-                children: [
-                  ...opportunityRoutes,
-                  ...jobPostingsRoutes,
-                  ...jobCandidaciesRoutes,
-                ],
+                children: opportunityRoutes,
               },
             ],
           },

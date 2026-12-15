@@ -18,11 +18,11 @@ describe("invalidateSessionBoundQueries", () => {
   it("invalidates non-auth queries while preserving auth queries and session state", async () => {
     const queryClient = createTestQueryClient();
     const user = createAuthUser();
-    const jobPostingsKey = ["job-postings", "list"] as const;
+    const privateQueryKey = ["private", "list"] as const;
     const mutation = registerSessionBoundMutation(queryClient);
 
     queryClient.setQueryData(authKeys.session(), user);
-    queryClient.setQueryData(jobPostingsKey, ["cached job"]);
+    queryClient.setQueryData(privateQueryKey, ["cached record"]);
 
     await invalidateSessionBoundQueries(queryClient);
 
@@ -30,9 +30,13 @@ describe("invalidateSessionBoundQueries", () => {
       false,
     );
 
-    expect(queryClient.getQueryState(jobPostingsKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(privateQueryKey)?.isInvalidated).toBe(
+      true,
+    );
 
-    expect(queryClient.getQueryData(jobPostingsKey)).toEqual(["cached job"]);
+    expect(queryClient.getQueryData(privateQueryKey)).toEqual([
+      "cached record",
+    ]);
 
     expect(mutation.isCurrent()).toBe(true);
     expect(mutation.signal.aborted).toBe(false);
@@ -45,15 +49,15 @@ describe("resetSessionBoundState", () => {
   it("removes non-auth queries while preserving auth queries", () => {
     const queryClient = createTestQueryClient();
     const user = createAuthUser();
-    const jobPostingsKey = ["job-postings", "list"] as const;
+    const privateQueryKey = ["private", "list"] as const;
 
     queryClient.setQueryData(authKeys.session(), user);
-    queryClient.setQueryData(jobPostingsKey, ["cached job"]);
+    queryClient.setQueryData(privateQueryKey, ["cached record"]);
 
     resetSessionBoundState(queryClient);
 
     expect(queryClient.getQueryData(authKeys.session())).toEqual(user);
-    expect(queryClient.getQueryData(jobPostingsKey)).toBeUndefined();
+    expect(queryClient.getQueryData(privateQueryKey)).toBeUndefined();
   });
 
   it("advances the generation before aborting all registered mutations", () => {

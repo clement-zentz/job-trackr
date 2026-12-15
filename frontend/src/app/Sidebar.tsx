@@ -6,8 +6,6 @@ import { Link, NavLink } from "react-router-dom";
 
 const navItems = [
   { to: "/jobs/opportunities", label: "Opportunities" },
-  { to: "/jobs/postings", label: "Job Postings" },
-  { to: "/jobs/candidacies", label: "Job Candidacies" },
   { to: "/account", label: "Account" },
 ];
 

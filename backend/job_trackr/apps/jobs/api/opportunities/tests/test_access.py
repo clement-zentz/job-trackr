@@ -13,6 +13,16 @@ from apps.users.tests.factories.user import UserFactory
 
 pytestmark = pytest.mark.django_db
 COLLECTION = reverse("job-opportunity-list")
+
+
+@pytest.mark.parametrize("resource", ["postings", "candidacies"])
+def test_removed_job_endpoints_return_404(authenticated_client, resource):
+    collection = f"/api/v1/jobs/{resource}/"
+    assert authenticated_client.get(collection).status_code == 404
+    assert authenticated_client.post(collection, {}, format="json").status_code == 404
+    assert authenticated_client.get(f"{collection}1/").status_code == 404
+
+
 DETAIL_REQUESTS = [
     ("get", "", None),
     ("patch", "", {"notes": "edit"}),
